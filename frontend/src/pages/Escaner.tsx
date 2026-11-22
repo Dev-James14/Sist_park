@@ -31,6 +31,42 @@ export default function Escaner() {
   const ultimoLeido = useRef<{ texto: string; t: number }>({ texto: "", t: 0 });
   const juegoRef = useRef<number | null>(null);
   const juegosRef = useRef<Juego[]>([]);
+  // para el control del sonido
+  const audioRef = useRef<AudioContext | null>(null);
+  const activarSonido = () => {
+    if (!audioRef.current) {
+      audioRef.current = new AudioContext();
+    }
+
+    if (audioRef.current.state === "suspended") {
+      audioRef.current.resume();
+    }
+  };
+  const reproducirPitido = (aceptada: boolean) => {
+    const audio = audioRef.current;
+
+    if (!audio || audio.state !== "running") return;
+
+    const oscilador = audio.createOscillator();
+    const volumen = audio.createGain();
+
+    oscilador.connect(volumen);
+    volumen.connect(audio.destination);
+
+    oscilador.type = "sine";
+
+    // Frecuencia diferente según el resultado
+    oscilador.frequency.value = aceptada ? 880 : 300;
+
+    volumen.gain.setValueAtTime(0.3, audio.currentTime);
+    volumen.gain.exponentialRampToValueAtTime(
+      0.001,
+      audio.currentTime + 0.25
+    );
+
+    oscilador.start();
+    oscilador.stop(audio.currentTime + 0.25);
+  };
   juegoRef.current = juegoId;
   juegosRef.current = juegos;
 
@@ -51,6 +87,7 @@ export default function Escaner() {
     setUltimo(escaneo);
     setHistorial((h) => [escaneo, ...h].slice(0, MAX_HISTORIAL));
     navigator.vibrate?.(r.aceptada ? 80 : [120, 60, 120]);
+    reproducirPitido(r.aceptada);
   }, []);
 
   const alLeer = useCallback(async (texto: string) => {
@@ -100,6 +137,13 @@ export default function Escaner() {
           </label>
         )}
         <div id="lector" className="overflow-hidden rounded bg-black" />
+        <button
+          type="button"
+          onClick={activarSonido}
+          className="w-full rounded-lg bg-blue-600 px-4 py-3 font-semibold text-white hover:bg-blue-700"
+        >
+          Activar sonido del escáner
+        </button>
         <p className="text-xs text-slate-500">Solo entran las entradas vendidas para este juego. El mismo código no se vuelve a leer durante 5 segundos.</p>
         {error && <p className="rounded bg-red-50 p-2 text-sm text-red-700">{error}</p>}
       </section>
